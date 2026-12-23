@@ -15,7 +15,7 @@ constexpr char WIFI_PASS[] = "";
 constexpr uint8_t WIFI_CHANNEL = 6;
 
 // Public GitHub raw URL pointing to your version.json
-constexpr char VERSION_JSON_URL[] = "https://githubusercontent.com";
+constexpr char VERSION_JSON_URL[] = "https://raw.githubusercontent.com/git-2lu/2lu-smartKeyChain/refs/heads/main/version.json";
 
 
 // Button Pins (Active LOW with INPUT_PULLUP, matches diagram.json)
@@ -30,4 +30,4 @@ constexpr uint32_t LONG_PRESS_MS = 800;
 
 // Power & Timeout Defaults
 constexpr uint32_t MENU_INACTIVITY_MS  = 30000; // Auto-sleep after 30s idle in menus
-constexpr uint16_t DEFAULT_TIMEOUT_SEC = 15;    // Default animation playback duration
+constexpr uint16_t DEFAULT_TIMEOUT_SEC = 30;    // Default animation playback duration
