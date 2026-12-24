@@ -7,6 +7,11 @@ struct KeychainSettings {
     bool autoCycle = false;
     uint8_t brightness      = 2; // 0 = Low, 1 = Med, 2 = High
     uint8_t volume          = 2; // 0 = Mute, 1 = Low, 2 = Med, 3 = High
+
+    // Persistent Arcade High Scores
+    uint16_t flappyBest     = 0;
+    uint16_t snakeBest      = 0;
+    uint16_t subwayBest     = 0;
 };
 
 class SettingsManager {
@@ -22,6 +27,7 @@ public:
     void setBrightness(uint8_t level);
     void cycleVolume(int delta);
     void setVolume(uint8_t level);
+    bool updateHighScore(uint8_t gameIndex, uint16_t newScore);
 
 private:
     KeychainSettings _data;

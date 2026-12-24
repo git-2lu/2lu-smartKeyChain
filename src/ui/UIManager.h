@@ -8,6 +8,7 @@
 #include "games/IGame.h"
 #include "games/FlappyGame.h"
 #include "games/SnakeGame.h"
+#include "games/SubwayGame.h"
 
 enum class ScreenState {
     ANIMATION_PLAYER,
@@ -42,6 +43,7 @@ private:
     // Arcade Games
     FlappyGame _flappyGame;
     SnakeGame _snakeGame;
+    SubwayGame _subwayGame;
     IGame* _activeGame = nullptr;
 
     uint32_t _animStartMs = 0;

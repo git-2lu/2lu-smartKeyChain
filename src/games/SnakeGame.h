@@ -31,7 +31,6 @@ private:
 
     Point _food;
     uint16_t _score    = 0;
-    uint16_t _best     = 0;
     bool _paused       = false;
     bool _gameOver     = false;
     uint32_t _lastStep = 0;

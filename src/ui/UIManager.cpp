@@ -14,6 +14,11 @@ UIManager::UIManager(DisplayManager& oled,
     : _oled(oled), _anim(anim), _settings(settings), _ota(ota) {}
 
 void UIManager::begin(bool startInMenu) {
+    auto& cfg = _settings.get();
+    _flappyGame.setBest(cfg.flappyBest);
+    _snakeGame.setBest(cfg.snakeBest);
+    _subwayGame.setBest(cfg.subwayBest);
+
     _anim.select(_settings.get().defaultGifIndex);
     if (startInMenu) {
         enterMainMenu();
@@ -79,14 +84,18 @@ void UIManager::update(ButtonEvent ev) {
         return;
     }
 
-    if (_state == ScreenState::PLAYING_GAME && _activeGame != nullptr) {
+     if (_state == ScreenState::PLAYING_GAME && _activeGame != nullptr) {
         if (ev == ButtonEvent::SELECT_LONG) {
+            if (_settings.updateHighScore(_gamesCursor, _activeGame->best())) {
+                _settings.save();
+            }
             enterGamesMenu();
             return;
         }
         if (!_activeGame->isGameOver()) {
             _menuIdleStartMs = now;
         } else if (now - _menuIdleStartMs >= MENU_INACTIVITY_MS) {
+            _settings.updateHighScore(_gamesCursor, _activeGame->best());
             _settings.save();
             _anim.end();
             PowerManager::enterDeepSleep(_oled);
@@ -354,7 +363,7 @@ void UIManager::startGame(IGame* game) {
 }
 
 void UIManager::handleGamesMenuInput(ButtonEvent ev) {
-    constexpr uint8_t GAME_ITEMS = 2; // No of games
+    constexpr uint8_t GAME_ITEMS = 3; // No of games
 
     if (ev == ButtonEvent::UP) {
         _gamesCursor = (_gamesCursor + GAME_ITEMS - 1) % GAME_ITEMS;
@@ -365,6 +374,7 @@ void UIManager::handleGamesMenuInput(ButtonEvent ev) {
     } else if (ev == ButtonEvent::SELECT_SHORT || ev == ButtonEvent::RIGHT) {
         if (_gamesCursor == 0) startGame(&_flappyGame);
         else if (_gamesCursor == 1) startGame(&_snakeGame);
+        else if (_gamesCursor == 2) startGame(&_subwayGame);
         else drawGamesMenu();
     } else if (ev == ButtonEvent::SELECT_LONG || ev == ButtonEvent::LEFT) {
         enterMainMenu();
@@ -372,12 +382,12 @@ void UIManager::handleGamesMenuInput(ButtonEvent ev) {
 }
 
 void UIManager::drawGamesMenu() {
-    const char* items[2] = { "Flappy Bird", "Snake" };
+    const char* items[3] = { "Flappy Bird", "Snake", "Subway Surfer" };
     auto& gfx = _oled.canvas();
     gfx.clearDisplay();
     drawStatusBar();
 
-    for (uint8_t i = 0; i < 2; i++) {
+    for (uint8_t i = 0; i < 3; i++) {
         int16_t y = 18 + (i * 14);
         if (i == _gamesCursor) {
             gfx.fillRect(0, y - 2, SCREEN_WIDTH, 12, SSD1306_WHITE);

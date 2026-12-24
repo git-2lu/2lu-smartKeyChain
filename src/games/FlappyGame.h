@@ -29,7 +29,6 @@ private:
     Pipe _pipes[PIPE_COUNT];
 
     uint16_t _score    = 0;
-    uint16_t _best     = 0;
     bool _started      = false;
     bool _gameOver     = false;
     uint32_t _lastTick = 0;
