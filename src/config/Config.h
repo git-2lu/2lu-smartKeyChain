@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Arduino.h>
+
 #define FW_VERSION "1.0.0"
 
 // OLED Display Config (Matches diagram.json)
@@ -25,9 +27,12 @@ constexpr uint8_t BTN_LEFT   = 2;
 constexpr uint8_t BTN_RIGHT  = 3;
 constexpr uint8_t BTN_SELECT = 4; // Also RTC deep-sleep wake pin
 
+constexpr uint8_t BUZZER_PIN = 7;
+constexpr bool    ENABLE_BUZZER = true; // Set false to mute all games/alarms
+
 constexpr uint32_t DEBOUNCE_MS   = 30;
 constexpr uint32_t LONG_PRESS_MS = 800;
 
 // Power & Timeout Defaults
 constexpr uint32_t MENU_INACTIVITY_MS  = 30000; // Auto-sleep after 30s idle in menus
-constexpr uint16_t DEFAULT_TIMEOUT_SEC = 30;    // Default animation playback duration
+constexpr uint16_t DEFAULT_TIMEOUT_SEC = 15;    // Default animation playback duration

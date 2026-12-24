@@ -53,24 +53,32 @@ void OtaUpdater::checkAndUpdate(ProgressCallback onProgress) {
     }
 
     Serial.println("[OTA] Flashing new firmware to inactive A/B slot...");
+    // 1. Use a clean WiFiClientSecure instance with a longer timeout for the binary download
+    WiFiClientSecure otaClient;
+    otaClient.setInsecure();
+    otaClient.setTimeout(30000); // 30s timeout for slow Wokwi/TLS chunks
+
     httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
 
+    // 2. Throttle progress updates to every 5% so OLED I2C / Serial writes don't block TCP reads
+    int lastPct = -1;
     httpUpdate.onProgress([&](int cur, int total) {
         if (total > 0) {
             int pct = (cur * 100) / total;
-            Serial.printf("[OTA] Progress: %d%% (%d / %d bytes)\r", pct, cur, total);
-            if (onProgress) {
-                onProgress("Updating v" + remoteVersion, pct);
+            if (pct != lastPct && (pct % 5 == 0 || pct == 100)) {
+                lastPct = pct;
+                Serial.printf("[OTA] Progress: %d%% (%d / %d bytes)\n", pct, cur, total);
+                if (onProgress) {
+                    onProgress("Updating v" + remoteVersion, pct);
+                }
             }
         }
     });
 
-
-    t_httpUpdate_return ret = httpUpdate.update(client, binUrl);
+    t_httpUpdate_return ret = httpUpdate.update(otaClient, binUrl);
     Serial.println();
 
     if (ret == HTTP_UPDATE_FAILED) {
         Serial.printf("[OTA] Failed (%d): %s\n", httpUpdate.getLastError(), httpUpdate.getLastErrorString().c_str());
     }
-    // On HTTP_UPDATE_OK, ESP32 flips otadata to the new A/B partition and reboots automatically
 }

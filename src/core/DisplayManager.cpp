@@ -1,18 +1,23 @@
 #include "DisplayManager.h"
-#include "Config.h"
+#include "config/Config.h"
 #include <Wire.h>
 
 DisplayManager::DisplayManager() : _oled(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1) {}
 
-bool DisplayManager::begin() {
+bool DisplayManager::begin(uint8_t initialBrightness) {
     Wire.begin(OLED_SDA, OLED_SCL);
+    Wire.setClock(400000); // 400 kHz Fast I2C for smooth GIFs & games
+
     if (!_oled.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS)) {
         Serial.println("[OLED] SSD1306 allocation failed!");
         return false;
     }
+
     _oled.clearDisplay();
     _oled.setTextColor(SSD1306_WHITE);
+    setBrightnessLevel(initialBrightness);
     _oled.display();
+
     Serial.println("[OLED] Initialized successfully.");
     return true;
 }
@@ -83,6 +88,27 @@ void DisplayManager::showMenu(const char* title, const char* const items[], uint
         _oled.print(items[i]);
     }
     _oled.display();
+}
+
+void DisplayManager::setBrightnessLevel(uint8_t level) {
+    _brightnessLevel = level % 3;
+    // SSD1306 contrast curve: 10 (Dim/Night), 115 (Indoor), 255 (Outdoor Max)
+    uint8_t contrast = (_brightnessLevel == 0) ? 10 :
+                       (_brightnessLevel == 1) ? 115 : 255;
+    setRawContrast(contrast);
+}
+
+void DisplayManager::setRawContrast(uint8_t contrast) {
+    _oled.ssd1306_command(SSD1306_SETCONTRAST);
+    _oled.ssd1306_command(contrast);
+}
+
+void DisplayManager::powerOff() {
+    _oled.ssd1306_command(SSD1306_DISPLAYOFF);
+}
+
+void DisplayManager::powerOn() {
+    _oled.ssd1306_command(SSD1306_DISPLAYON);
 }
 
 Adafruit_SSD1306& DisplayManager::canvas() {

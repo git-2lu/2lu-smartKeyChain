@@ -1,15 +1,20 @@
 #pragma once
 #include <Arduino.h>
-#include "DisplayManager.h"
-#include "InputManager.h"
-#include "AnimationEngine.h"
-#include "SettingsManager.h"
-#include "OtaUpdater.h"
+#include "core/DisplayManager.h"
+#include "core/InputManager.h"
+#include "media/AnimationEngine.h"
+#include "core/SettingsManager.h"
+#include "connectivity/OtaUpdater.h"
+#include "games/IGame.h"
+#include "games/FlappyGame.h"
+#include "games/SnakeGame.h"
 
 enum class ScreenState {
     ANIMATION_PLAYER,
     MAIN_MENU,
-    ANIM_SETTINGS,
+    SETTINGS,
+    GAMES_MENU,
+    PLAYING_GAME,
     ABOUT
 };
 
@@ -32,6 +37,12 @@ private:
     ScreenState _state = ScreenState::ANIMATION_PLAYER;
     uint8_t _menuCursor = 0;
     uint8_t _settingsCursor = 0;
+    uint8_t _gamesCursor = 0;
+
+    // Arcade Games
+    FlappyGame _flappyGame;
+    SnakeGame _snakeGame;
+    IGame* _activeGame = nullptr;
 
     uint32_t _animStartMs = 0;
     uint32_t _lastCycleMs = 0;
@@ -40,18 +51,23 @@ private:
 
     void enterAnimationPlayer();
     void enterMainMenu();
-    void enterAnimSettings();
+    void enterSettings();
+    void enterGamesMenu();
+    void startGame(IGame* game);
     void enterAbout();
     void runOtaFlow();
 
     void handleAnimationInput(ButtonEvent ev);
     void handleMainMenuInput(ButtonEvent ev);
-    void handleAnimSettingsInput(ButtonEvent ev);
+    void handleSettingsInput(ButtonEvent ev);
+    void handleGamesMenuInput(ButtonEvent ev);
     void handleAboutInput(ButtonEvent ev);
 
     void drawStatusBar();
     void drawMainMenu();
-    void drawAnimSettings();
+    void drawSettings();
+    void drawGamesMenu();
     void drawAbout();
     void drawOtaStatus(const String& msg, int percent);
 };
+

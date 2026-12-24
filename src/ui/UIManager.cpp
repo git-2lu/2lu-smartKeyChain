@@ -1,8 +1,9 @@
-#include "UIManager.h"
-#include "Config.h"
-#include "WifiManager.h"
-#include "PowerManager.h"
+#include "ui/UIManager.h"
+#include "config/Config.h"
+#include "connectivity/WifiManager.h"
+#include "core/PowerManager.h"
 #include <esp_ota_ops.h>
+
 
 static constexpr uint32_t AUTO_CYCLE_INTERVAL_MS = 5000;
 
@@ -35,11 +36,11 @@ void UIManager::enterMainMenu() {
     drawMainMenu();
 }
 
-void UIManager::enterAnimSettings() {
-    _state = ScreenState::ANIM_SETTINGS;
+void UIManager::enterSettings() {
+    _state = ScreenState::SETTINGS;
     _settingsCursor = 0;
     _menuIdleStartMs = millis();
-    drawAnimSettings();
+    drawSettings();
 }
 
 void UIManager::enterAbout() {
@@ -58,8 +59,10 @@ void UIManager::update(ButtonEvent ev) {
     if (_state == ScreenState::ANIMATION_PLAYER) {
         handleAnimationInput(ev);
 
-        // Auto-cycle GIFs every 5s if enabled in settings
-        if (_settings.get().autoCycle && (now - _lastCycleMs >= AUTO_CYCLE_INTERVAL_MS)) {
+        // Auto-cycle GIFs every 5s if enabled (skip 1-frame static cards)
+        if (_settings.get().autoCycle &&
+            !_anim.isStaticCard(_anim.currentIndex()) &&
+            (now - _lastCycleMs >= AUTO_CYCLE_INTERVAL_MS)) {
             _lastCycleMs = now;
             _anim.next();
         }
@@ -70,14 +73,34 @@ void UIManager::update(ButtonEvent ev) {
         // Check animation timeout -> Deep Sleep
         uint32_t timeoutMs = static_cast<uint32_t>(_settings.get().animTimeoutSec) * 1000UL;
         if (now - _animStartMs >= timeoutMs) {
+            _anim.end();
             PowerManager::enterDeepSleep(_oled);
         }
         return;
     }
 
+    if (_state == ScreenState::PLAYING_GAME && _activeGame != nullptr) {
+        if (ev == ButtonEvent::SELECT_LONG) {
+            enterGamesMenu();
+            return;
+        }
+        if (!_activeGame->isGameOver()) {
+            _menuIdleStartMs = now;
+        } else if (now - _menuIdleStartMs >= MENU_INACTIVITY_MS) {
+            _settings.save();
+            _anim.end();
+            PowerManager::enterDeepSleep(_oled);
+        }
+        _activeGame->update(ev);
+        _activeGame->draw(_oled);
+        return;
+    }
+
+
     // Menu inactivity auto-sleep (30s)
     if (now - _menuIdleStartMs >= MENU_INACTIVITY_MS) {
         _settings.save();
+        _anim.end();
         PowerManager::enterDeepSleep(_oled);
     }
 
@@ -85,11 +108,14 @@ void UIManager::update(ButtonEvent ev) {
         case ScreenState::MAIN_MENU:
             handleMainMenuInput(ev);
             break;
-        case ScreenState::ANIM_SETTINGS:
-            handleAnimSettingsInput(ev);
+        case ScreenState::SETTINGS:
+            handleSettingsInput(ev);
             break;
         case ScreenState::ABOUT:
             handleAboutInput(ev);
+            break;
+        case ScreenState::GAMES_MENU:
+            handleGamesMenuInput(ev);
             break;
         default:
             break;
@@ -114,7 +140,7 @@ void UIManager::handleAnimationInput(ButtonEvent ev) {
 }
 
 void UIManager::handleMainMenuInput(ButtonEvent ev) {
-    constexpr uint8_t ITEM_COUNT = 3;
+    constexpr uint8_t ITEM_COUNT = 4;
 
     if (ev == ButtonEvent::UP) {
         _menuCursor = (_menuCursor + ITEM_COUNT - 1) % ITEM_COUNT;
@@ -123,23 +149,24 @@ void UIManager::handleMainMenuInput(ButtonEvent ev) {
         _menuCursor = (_menuCursor + 1) % ITEM_COUNT;
         drawMainMenu();
     } else if (ev == ButtonEvent::SELECT_SHORT || ev == ButtonEvent::RIGHT) {
-        if (_menuCursor == 0) enterAnimSettings();
-        else if (_menuCursor == 1) runOtaFlow();
-        else if (_menuCursor == 2) enterAbout();
+        if (_menuCursor == 0) enterSettings();
+        else if (_menuCursor == 1) enterGamesMenu(); // Opens Games submenu
+        else if (_menuCursor == 2) runOtaFlow();
+        else if (_menuCursor == 3) enterAbout();
     } else if (ev == ButtonEvent::SELECT_LONG) {
         enterAnimationPlayer();
     }
 }
 
-void UIManager::handleAnimSettingsInput(ButtonEvent ev) {
-    constexpr uint8_t ROW_COUNT = 4; // Default GIF, Timeout, Cycle, Back
+void UIManager::handleSettingsInput(ButtonEvent ev) {
+    constexpr uint8_t ROW_COUNT = 5; // Default, Timeout, Cycle, Brightness, Volume
 
     if (ev == ButtonEvent::UP) {
         _settingsCursor = (_settingsCursor + ROW_COUNT - 1) % ROW_COUNT;
-        drawAnimSettings();
+        drawSettings();
     } else if (ev == ButtonEvent::DOWN) {
         _settingsCursor = (_settingsCursor + 1) % ROW_COUNT;
-        drawAnimSettings();
+        drawSettings();
     } else if (ev == ButtonEvent::LEFT || ev == ButtonEvent::RIGHT || ev == ButtonEvent::SELECT_SHORT) {
         int delta = (ev == ButtonEvent::LEFT) ? -1 : 1;
 
@@ -150,12 +177,15 @@ void UIManager::handleAnimSettingsInput(ButtonEvent ev) {
             _settings.cycleTimeout(delta);
         } else if (_settingsCursor == 2) {
             _settings.toggleAutoCycle();
-        } else if (_settingsCursor == 3 && ev != ButtonEvent::LEFT) {
-            _settings.save();
-            enterMainMenu();
-            return;
+        } else if (_settingsCursor == 3) {
+            _settings.cycleBrightness(delta);
+            _oled.setBrightnessLevel(_settings.get().brightness);
+        } else if (_settingsCursor == 4) {
+            _settings.cycleVolume(delta);
+            SoundManager::setVolumeLevel(_settings.get().volume);
+            SoundManager::play(1200, 40); // Audio feedback chirp when unmuted!
         }
-        drawAnimSettings();
+        drawSettings();
     } else if (ev == ButtonEvent::SELECT_LONG) {
         _settings.save();
         enterMainMenu();
@@ -214,15 +244,15 @@ void UIManager::drawStatusBar() {
 }
 
 void UIManager::drawMainMenu() {
-    const char* items[3] = { "Animation", "Update", "About" };
+    const char* items[4] = { "Settings", "Games", "Update", "About" };
     auto& gfx = _oled.canvas();
     gfx.clearDisplay();
     drawStatusBar();
 
-    for (uint8_t i = 0; i < 3; i++) {
-        int16_t y = 18 + (i * 15);
+    for (uint8_t i = 0; i < 4; i++) {
+        int16_t y = 15 + (i * 12);
         if (i == _menuCursor) {
-            gfx.fillRect(0, y - 2, SCREEN_WIDTH, 12, SSD1306_WHITE);
+            gfx.fillRect(0, y - 1, SCREEN_WIDTH, 11, SSD1306_WHITE);
             gfx.setTextColor(SSD1306_BLACK);
         } else {
             gfx.setTextColor(SSD1306_WHITE);
@@ -234,23 +264,27 @@ void UIManager::drawMainMenu() {
     gfx.display();
 }
 
-void UIManager::drawAnimSettings() {
+void UIManager::drawSettings() {
     auto& cfg = _settings.get();
     auto& gfx = _oled.canvas();
     gfx.clearDisplay();
     drawStatusBar();
 
-    String rows[4] = {
+    const char* brightLabels[3] = { "Low", "Med", "High" };
+    const char* volLabels[4]    = { "Mute", "Low", "Med", "High" };
+
+    String rows[5] = {
         "Def: " + String(_anim.getName(cfg.defaultGifIndex)),
         "Time: " + String(cfg.animTimeoutSec) + "s",
         "Cycle: " + String(cfg.autoCycle ? "On" : "Off"),
-        "< Back"
+        "Bright: " + String(brightLabels[cfg.brightness % 3]),
+        "Vol: " + String(volLabels[cfg.volume % 4])
     };
 
-    for (uint8_t i = 0; i < 4; i++) {
-        int16_t y = 15 + (i * 12);
+    for (uint8_t i = 0; i < 5; i++) {
+        int16_t y = 14 + (i * 10);
         if (i == _settingsCursor) {
-            gfx.fillRect(0, y - 1, SCREEN_WIDTH, 11, SSD1306_WHITE);
+            gfx.fillRect(0, y - 1, SCREEN_WIDTH, 10, SSD1306_WHITE);
             gfx.setTextColor(SSD1306_BLACK);
         } else {
             gfx.setTextColor(SSD1306_WHITE);
@@ -300,5 +334,60 @@ void UIManager::drawOtaStatus(const String& msg, int percent) {
         gfx.printf("%d%%", percent);
     }
 
+    gfx.display();
+}
+
+void UIManager::enterGamesMenu() {
+    _state = ScreenState::GAMES_MENU;
+    _gamesCursor = 0;
+    _activeGame = nullptr;
+    _menuIdleStartMs = millis();
+    drawGamesMenu();
+}
+
+void UIManager::startGame(IGame* game) {
+    if (!game) return;
+    _activeGame = game;
+    _activeGame->init();
+    _state = ScreenState::PLAYING_GAME;
+    _menuIdleStartMs = millis();
+}
+
+void UIManager::handleGamesMenuInput(ButtonEvent ev) {
+    constexpr uint8_t GAME_ITEMS = 2; // No of games
+
+    if (ev == ButtonEvent::UP) {
+        _gamesCursor = (_gamesCursor + GAME_ITEMS - 1) % GAME_ITEMS;
+        drawGamesMenu();
+    } else if (ev == ButtonEvent::DOWN) {
+        _gamesCursor = (_gamesCursor + 1) % GAME_ITEMS;
+        drawGamesMenu();
+    } else if (ev == ButtonEvent::SELECT_SHORT || ev == ButtonEvent::RIGHT) {
+        if (_gamesCursor == 0) startGame(&_flappyGame);
+        else if (_gamesCursor == 1) startGame(&_snakeGame);
+        else drawGamesMenu();
+    } else if (ev == ButtonEvent::SELECT_LONG || ev == ButtonEvent::LEFT) {
+        enterMainMenu();
+    }
+}
+
+void UIManager::drawGamesMenu() {
+    const char* items[2] = { "Flappy Bird", "Snake" };
+    auto& gfx = _oled.canvas();
+    gfx.clearDisplay();
+    drawStatusBar();
+
+    for (uint8_t i = 0; i < 2; i++) {
+        int16_t y = 18 + (i * 14);
+        if (i == _gamesCursor) {
+            gfx.fillRect(0, y - 2, SCREEN_WIDTH, 12, SSD1306_WHITE);
+            gfx.setTextColor(SSD1306_BLACK);
+        } else {
+            gfx.setTextColor(SSD1306_WHITE);
+        }
+        gfx.setCursor(4, y);
+        gfx.print(i == _gamesCursor ? "> " : "  ");
+        gfx.print(items[i]);
+    }
     gfx.display();
 }

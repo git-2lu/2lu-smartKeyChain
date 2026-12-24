@@ -1,5 +1,5 @@
 #include "InputManager.h"
-#include "Config.h"
+#include "config/Config.h"
 
 void InputManager::begin() {
     uint8_t pins[5] = { BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_SELECT };

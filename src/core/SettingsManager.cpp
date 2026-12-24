@@ -1,5 +1,5 @@
 #include "SettingsManager.h"
-#include "Config.h"
+#include "config/Config.h"
 #include <Preferences.h>
 
 static Preferences prefs;
@@ -11,9 +11,14 @@ void SettingsManager::begin(size_t maxGifCount) {
     _data.defaultGifIndex = prefs.getUChar("defGif", 0);
     _data.animTimeoutSec  = prefs.getUShort("timeout", DEFAULT_TIMEOUT_SEC);
     _data.autoCycle       = prefs.getBool("cycle", false);
+    _data.brightness      = prefs.getUChar("bright", 2);
     prefs.end();
 
-    // Guard against out-of-bounds index if GIFs were removed in an OTA update
+    if (_data.brightness > 2) {
+        _data.brightness = 2;
+    }
+
+    // Guard against out-of-bounds index if GIFs were removed
     if (maxGifCount > 0 && _data.defaultGifIndex >= maxGifCount) {
         _data.defaultGifIndex = 0;
     }
@@ -49,13 +54,42 @@ void SettingsManager::toggleAutoCycle() {
     _dirty = true;
 }
 
+void SettingsManager::cycleBrightness(int delta) {
+    int next = (static_cast<int>(_data.brightness) + delta + 3) % 3;
+    _data.brightness = static_cast<uint8_t>(next);
+    _dirty = true;
+}
+
+void SettingsManager::setBrightness(uint8_t level) {
+    uint8_t clamped = level % 3;
+    if (_data.brightness != clamped) {
+        _data.brightness = clamped;
+        _dirty = true;
+    }
+}
+
 void SettingsManager::save() {
     if (!_dirty) return;
     prefs.begin("keychain", false); // Read-write mode
     prefs.putUChar("defGif", _data.defaultGifIndex);
     prefs.putUShort("timeout", _data.animTimeoutSec);
     prefs.putBool("cycle", _data.autoCycle);
+    prefs.putUChar("bright", _data.brightness);
     prefs.end();
     _dirty = false;
     Serial.println("[Settings] Saved to NVS.");
+}
+
+void SettingsManager::cycleVolume(int delta) {
+    int next = (static_cast<int>(_data.volume) + delta + 4) % 4;
+    _data.volume = static_cast<uint8_t>(next);
+    _dirty = true;
+}
+
+void SettingsManager::setVolume(uint8_t level) {
+    uint8_t clamped = level % 4;
+    if (_data.volume != clamped) {
+        _data.volume = clamped;
+        _dirty = true;
+    }
 }

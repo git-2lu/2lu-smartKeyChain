@@ -4,3 +4,10 @@
 .vscode/launch.json
 .vscode/ipch
 .vscode/
+
+# only keep one gif for ref
+!data/
+data/*
+!data/gifs
+data/gifs/*
+!data/gifs/catdance.kgif

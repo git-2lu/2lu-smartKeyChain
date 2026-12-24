@@ -22,42 +22,42 @@
       "id": "bz1",
       "top": -110,
       "left": 140,
-      "attrs": { "volume": "0.1" }
+      "attrs": { "volume": "0.5" }
     },
-    {
+        {
       "type": "wokwi-pushbutton",
       "id": "btn1",
       "top": 20,
       "left": -130,
-      "attrs": { "color": "green", "label": "1" }
+      "attrs": { "color": "green", "label": "UP", "key": "ArrowUp" }
     },
     {
       "type": "wokwi-pushbutton",
       "id": "btn2",
       "top": 80,
       "left": -130,
-      "attrs": { "color": "blue", "label": "2" }
+      "attrs": { "color": "blue", "label": "DOWN", "key": "ArrowDown" }
     },
     {
       "type": "wokwi-pushbutton",
       "id": "btn3",
       "top": 140,
       "left": -130,
-      "attrs": { "color": "yellow", "label": "3" }
+      "attrs": { "color": "yellow", "label": "LEFT", "key": "ArrowLeft" }
     },
     {
       "type": "wokwi-pushbutton",
       "id": "btn4",
       "top": 20,
       "left": 150,
-      "attrs": { "color": "red", "label": "4" }
+      "attrs": { "color": "red", "label": "RIGHT", "key": "ArrowRight" }
     },
     {
       "type": "wokwi-pushbutton",
       "id": "btn5",
       "top": 80,
       "left": 150,
-      "attrs": { "color": "white", "label": "5" }
+      "attrs": { "color": "white", "label": "SEL", "key": "Enter" }
     }
   ],
   "connections": [
