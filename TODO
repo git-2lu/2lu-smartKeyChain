@@ -1,0 +1,19 @@
+1. add upi qr code as animation
+2. add emergency info like contact no or email id as animation
+3. oled brightness control
+4. low battery ota guard. ota does not happen in low battery
+
+bluetooth integration
+1. media control
+2. device finder. check bluetooth strength, if less ping last phone gps to mobile app.
+3. dynamic qr code
+4. find my phone/esp alarm
+5. time & weather sync
+6. custom gif animation uploader
+7. notification & call alert
+
+
+games
+snake
+flappy bird
+subway surfer
